@@ -73,11 +73,25 @@ class SHEETtoPNG:
         sorted_characters : list of list
             Final rows*cols contours in form of list of list arranged as:
             `sorted_characters[x][y]` denotes contour at x, y position in the input grid.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the sheet image does not exist.
+        ValueError
+            If the sheet image cannot be read, or if fewer than rows*cols character
+            boxes are detected on it.
         """
-        # TODO Raise errors and suggest where the problem might be
+        if not os.path.isfile(sheet_image):
+            raise FileNotFoundError(f"Sheet image not found: {sheet_image}")
 
         # Read the image and convert to grayscale
         image = cv2.imread(sheet_image)
+        if image is None:
+            raise ValueError(
+                f"Could not read the sheet image {sheet_image}. "
+                "Make sure it is a valid image file (for example PNG or JPEG)."
+            )
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
         # Threshold and filter the image for better contour detection
@@ -102,6 +116,17 @@ class SHEETtoPNG:
             key=cv2.contourArea,
             reverse=True,
         )
+
+        expected = rows * cols
+        if len(contours) < expected:
+            raise ValueError(
+                f"Detected {len(contours)} character boxes in the sheet, "
+                f"expected {expected} ({rows} rows x {cols} columns). "
+                "Make sure the whole sheet is visible, evenly lit and not folded, "
+                "and that the box borders are not crossed by the writing. "
+                "If the scan is dark or faint, try adjusting threshold_value "
+                "in the config file."
+            )
 
         # Calculate the bounding of the first contour and approximate the height
         # and width for final cropping.
